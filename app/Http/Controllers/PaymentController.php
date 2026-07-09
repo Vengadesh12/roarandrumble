@@ -1,0 +1,174 @@
+<?php
+namespace App\Http\Controllers;
+
+use App\Models\Invoice;
+use App\Models\Payment;
+use App\Services\AccountingService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class PaymentController extends Controller
+{
+    public function index()
+    {
+        $payments = Payment::with('invoice.customer')->latest()->get();
+        return view('payment.index', compact('payments'));
+    }
+
+    public function create()
+    {
+        $invoices = Invoice::with('customer')->get();
+        return view('payment.create', compact('invoices'));
+    }
+
+    // public function store(Request $request)
+    // {
+    //     DB::beginTransaction();
+
+    //     try {
+    //         $invoice = Invoice::findOrFail($request->invoice_id);
+    //         Payment::create([
+    //             'invoice_id'   => $invoice->id,
+    //             'amount'       => $request->amount,
+    //             'payment_date' => $request->payment_date,
+    //             'mode'         => $request->mode,
+    //         ]);
+
+    //         $paid = $invoice->payments()->sum('amount');
+
+    //         if ($paid == 0) {
+    //             $status = 'pending';
+    //         } elseif ($paid < $invoice->grand_total) {
+    //             $status = 'partial';
+    //         } else {
+    //             $status = 'paid';
+    //         }
+
+    //         $invoice->update(['status' => $status]);
+
+    //         DB::commit();
+    //         return back()->with('success', 'Payment added');
+
+    //     } catch (\Exception $e) {
+    //         DB::rollback();
+    //         return $e->getMessage();
+    //     }
+    // }
+
+    public function store(Request $request, AccountingService $accounting)
+    {
+        DB::beginTransaction();
+
+        try {
+            $request->validate([
+                'invoice_id'   => 'required|exists:invoices,id',
+                'amount'       => 'required|numeric|min:1',
+                'payment_date' => 'required|date',
+                'mode'         => 'required',
+            ]);
+
+            $invoice = Invoice::with('customer')->findOrFail($request->invoice_id);
+            $payment = Payment::create($request->all());
+
+            $accounting->recordPayment($invoice, $request->amount, $request->mode, $payment->id);
+
+            $this->updateInvoiceStatus($invoice);
+
+            DB::commit();
+            // return back()->with('success', 'Payment added');
+            return redirect()->route('payment.index')->with('success', 'Payment added');
+        } catch (\Exception $e) {
+            DB::rollback();
+            return $e->getMessage();
+        }
+    }
+
+    protected function updateInvoiceStatus($invoice)
+    {
+        $paid = $invoice->payments()->sum('amount');
+
+        if ($paid == 0) {
+            $status = 'pending';
+        } elseif ($paid < $invoice->grand_total) {
+            $status = 'partial';
+        } else {
+            $status = 'paid';
+        }
+
+        $invoice->update(['status' => $status]);
+    }
+
+    public function edit($id)
+    {
+        $payment  = Payment::findOrFail($id);
+        $invoices = Invoice::all();
+        return view('payment.edit', compact('payment', 'invoices'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        DB::beginTransaction();
+
+        try {
+            $payment = Payment::findOrFail($id);
+            $invoice = $payment->invoice;
+
+            $paid    = $invoice->payments()->where('id', '!=', $payment->id)->sum('amount');
+            $balance = $invoice->grand_total - $paid;
+
+            if ($request->amount > $balance) {
+                return back()->with('error', 'Updated amount exceeds allowed balance');
+            }
+
+            $payment->update($request->all());
+
+            $newPaid = $invoice->payments()->sum('amount');
+
+            if ($newPaid == 0) {
+                $status = 'pending';
+            } elseif ($newPaid < $invoice->grand_total) {
+                $status = 'partial';
+            } else {
+                $status = 'paid';
+            }
+
+            $invoice->update(['status' => $status]);
+
+            DB::commit();
+            return redirect()->route('payment.index')->with('success', 'Payment updated');
+        } catch (\Exception $e) {
+            DB::rollback();
+            return $e->getMessage();
+        }
+    }
+
+    public function destroy($id)
+    {
+        DB::beginTransaction();
+
+        try {
+            $payment = Payment::findOrFail($id);
+            $invoice = Invoice::findOrFail($payment->invoice_id);
+            $payment->delete();
+
+            $paid = $invoice->payments()->sum('amount');
+
+            if ($paid == 0) {
+                $status = 'pending';
+            } elseif ($paid < $invoice->grand_total) {
+                $status = 'partial';
+            } else {
+                $status = 'paid';
+            }
+
+            $invoice->update(['status' => $status]);
+
+            DB::commit();
+            return back()->with('success', 'Payment deleted');
+
+        } catch (\Exception $e) {
+            DB::rollback();
+            return $e->getMessage();
+        }
+    }
+}
