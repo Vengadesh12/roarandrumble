@@ -177,7 +177,7 @@ $isStaff = auth('staff')->check();
                 </div>
                 <div class="mt-4 text-slate-700" id="returningCustomerMeta"></div>
                 <div id="returningCustomerHistoryModal" class="fixed inset-0 z-[9999] hidden bg-slate-950/70 p-4">
-                    <div class="mx-auto max-w-3xl overflow-hidden rounded-3xl bg-white text-slate-900 shadow-2xl">
+                    <div class="mx-auto max-w-3xl max-h-[calc(100vh-4rem)] overflow-hidden rounded-3xl bg-white text-slate-900 shadow-2xl flex flex-col">
                         <div class="flex items-center justify-between border-b border-slate-200 p-5">
                             <div>
                                 <h3 class="text-lg font-semibold">Previous Visit History</h3>
@@ -188,7 +188,7 @@ $isStaff = auth('staff')->check();
                                 Close
                             </button>
                         </div>
-                        <div class="space-y-4 p-5">
+                        <div class="space-y-4 p-5 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-slate-100" style="max-height: calc(100vh - 9rem);">
                             <div class="grid gap-4 md:grid-cols-3">
                                 <div><strong>Customer:</strong> <span id="historyModalCustomerName"></span></div>
                                 <div><strong>Phone:</strong> <span id="historyModalCustomerPhone"></span></div>
@@ -219,6 +219,9 @@ $isStaff = auth('staff')->check();
                                     <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-600">
                                         <tr>
                                             <th class="px-4 py-3">Visit Date</th>
+                                            <th class="px-4 py-3">Children</th>
+                                            <th class="px-4 py-3">Package</th>
+                                            <th class="px-4 py-3">Remaining Time</th>
                                         </tr>
                                     </thead>
                                     <tbody id="historyModalCustomerVisits" class="divide-y divide-slate-200"></tbody>
@@ -1061,16 +1064,27 @@ $isStaff = auth('staff')->check();
                         document.getElementById('returningCustomerDescription').textContent = 'Existing customer details are available for review.';
 
                         const historyRows = data.customer.visits && data.customer.visits.length
-                            ? data.customer.visits.map(visit => `
-                                <tr>
-                                    <td class="px-4 py-3 align-top text-slate-700">${visit.visited_at}</td>
-                                </tr>
-                              `).join('')
-                            : `
-                                <tr>
-                                    <td class="px-4 py-3 text-slate-700">No visits yet</td>
-                                </tr>
-                              `;
+                            ? data.customer.visits.map(visit => {
+                                const childNames = data.customer.children && data.customer.children.length
+                                    ? data.customer.children.map(child => child.name).join(', ')
+                                    : 'None';
+                                const packageInfo = data.customer.last_package_name
+                                    ? `${data.customer.last_package_name} (${data.customer.last_package_duration || 'N/A'}m) - ₹${data.customer.last_package_price ?? '0.00'}`
+                                    : 'None';
+                                const remainingTime = data.customer.remaining_minutes != null
+                                    ? `${data.customer.remaining_minutes} min`
+                                    : 'N/A';
+
+                                return `
+                                    <tr>
+                                        <td class="px-4 py-3 text-slate-700">${visit.visited_at}</td>
+                                        <td class="px-4 py-3 text-slate-700">${childNames}</td>
+                                        <td class="px-4 py-3 text-slate-700">${packageInfo}</td>
+                                        <td class="px-4 py-3 text-slate-700">${remainingTime}</td>
+                                    </tr>
+                                `;
+                            }).join('')
+                            : `<tr><td class="px-4 py-3 text-slate-700" colspan="4">No visits yet</td></tr>`;
 
                         historyModalCustomerName.textContent = data.customer.name || '-';
                         historyModalCustomerPhone.textContent = data.customer.contact || '-';
