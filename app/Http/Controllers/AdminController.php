@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 class AdminController extends Controller
@@ -26,12 +28,13 @@ class AdminController extends Controller
     {
         $user = auth()->user();
 
-        $data = $request->only([
-            'name',
-            'email',
-            'mobile',
-            'status',
-            'password',
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'mobile' => ['required', 'digits_between:1,15', Rule::unique('users', 'mobile')->ignore($user->id)],
+            'status' => ['required', Rule::in(['1', '0'])],
+            'password' => ['nullable', 'confirmed', Password::min(8)],
+            'profile_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
 
         if ($request->hasFile('profile_image')) {
@@ -52,9 +55,9 @@ class AdminController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'mobile' => ['required', 'integer', 'digits_between:1,10', 'unique:users,mobile'],
+            'mobile' => ['required', 'digits_between:1,15', 'unique:users,mobile'],
             'status' => ['required', Rule::in(['1', '0'])],
-            'password' => ['required', 'string', 'min:6', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', Password::min(8)],
             'profile_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
 
@@ -69,7 +72,7 @@ class AdminController extends Controller
         return back()->with('status', 'New admin added successfully.');
     }
 
-    private function storeProfileImage(\Illuminate\Http\UploadedFile $file): string
+    private function storeProfileImage(UploadedFile $file): string
     {
         $directory = public_path('uploads/admins');
 
@@ -77,7 +80,7 @@ class AdminController extends Controller
             File::makeDirectory($directory, 0755, true);
         }
 
-        $filename = uniqid('admin_', true).'.'.$file->getClientOriginalExtension();
+        $filename = $file->hashName();
         $file->move($directory, $filename);
 
         return 'uploads/admins/'.$filename;

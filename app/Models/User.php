@@ -56,6 +56,11 @@ class User extends Authenticatable
         return in_array($this->status, [1, '1', true, 'active'], true);
     }
 
+    public function isAdmin(): bool
+    {
+        return strtolower((string) $this->role) === 'admin';
+    }
+
     public function profileImageUrl(): ?string
     {
         if (! $this->profile_image) {

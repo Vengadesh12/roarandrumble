@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'whatsapp' => [
+        'token' => env('WHATSAPP_TOKEN'),
+        'endpoint' => env(
+            'WHATSAPP_ENDPOINT',
+            'https://whatsappai.neophrontech.com/v22.0/1154109054455811/messages'
+        ),
+    ],
+
 ];
