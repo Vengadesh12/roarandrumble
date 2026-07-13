@@ -1102,9 +1102,9 @@ class CustomerController extends Controller
     public function scanQr(Request $request)
     {
         $request->validate([
-            'token' => 'required',
+            'token' => ['required', 'string', 'max:2048'],
         ]);
-        $customer = Customer::where('qr_token', $request->token)->first();
+        $customer = Customer::where('qr_token', trim((string) $request->token))->first();
 
         if (! $customer) {
             return response()->json([

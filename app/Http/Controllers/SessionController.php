@@ -12,7 +12,6 @@ use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 
 class SessionController extends Controller
 {
@@ -197,12 +196,10 @@ class SessionController extends Controller
     public function scanQr(Request $request)
     {
         $request->validate([
-            'token' => 'required'
+            'token' => ['required', 'string', 'max:2048'],
         ]);
 
-        $raw = trim($request->token);
-
-        Log::info('QR RAW', ['value' => $raw]);
+        $raw = trim((string) $request->token);
 
         $decoded = json_decode($raw, true);
 
@@ -348,11 +345,7 @@ class SessionController extends Controller
         }
 
         if (! $customer) {
-            dd([
-                'session_id'  => $session->id,
-                'customer_id' => $session->customer_id,
-                'session'     => $session->toArray(),
-            ]);
+            throw new \RuntimeException('Customer not found for session ID: '.$session->id);
         }
 
         $package = $session->package;

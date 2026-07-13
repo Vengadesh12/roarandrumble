@@ -15,6 +15,7 @@ use App\Http\Controllers\SessionController;
 use App\Http\Controllers\StaffAuthController;
 use App\Http\Controllers\StaffDashboardController;
 use App\Http\Controllers\StaffManagementController;
+use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\StaffAuthenticated;
 use App\Http\Middleware\StaffGuest;
 use Illuminate\Support\Facades\Auth;
@@ -39,12 +40,12 @@ Route::get('/', function () {
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
-    Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:6,1')->name('login.attempt');
 });
 
 Route::middleware(StaffGuest::class)->group(function () {
     Route::get('/staff/login', [StaffAuthController::class, 'showLoginForm'])->name('staff.login');
-    Route::post('/staff/login', [StaffAuthController::class, 'login'])->name('staff.login.attempt');
+    Route::post('/staff/login', [StaffAuthController::class, 'login'])->middleware('throttle:6,1')->name('staff.login.attempt');
 });
 
 Route::prefix('staff')->name('staff.')->middleware(StaffAuthenticated::class)->group(function () {
@@ -64,30 +65,33 @@ Route::prefix('staff')->name('staff.')->middleware(StaffAuthenticated::class)->g
     Route::post('/session/store', [SessionController::class, 'store'])->name('session.store');
     Route::post('/session/{id}/start', [SessionController::class, 'Start'])->name('session.start');
     Route::post('staff/session/end/{id}', [SessionController::class, 'end'])->name('session.end');
-    
+
     Route::get('/qr-scanner', [SessionController::class, 'staffScanner'])->name('customer.scanner');
     Route::post('/scan-customer-qr', [SessionController::class, 'scanQr'])->name('customer.scan.qr');
 });
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
-    Route::get('/admin/profile', [AdminController::class, 'profile'])->name('admin.profile');
-    Route::put('/admin/profile', [AdminController::class, 'updateProfile'])->name('admin.profile.update');
-    Route::post('/admin/profile/admins', [AdminController::class, 'storeAdmin'])->name('admin.store');
+
+    Route::middleware(EnsureAdmin::class)->group(function () {
+        Route::get('/admin/profile', [AdminController::class, 'profile'])->name('admin.profile');
+        Route::put('/admin/profile', [AdminController::class, 'updateProfile'])->name('admin.profile.update');
+        Route::post('/admin/profile/admins', [AdminController::class, 'storeAdmin'])->name('admin.store');
+
+        Route::controller(StaffManagementController::class)->group(function () {
+            Route::get('staff-management', 'index')->name('staff.index');
+            Route::get('staff-management/create', 'create')->name('staff.create');
+            Route::post('staff-management', 'store')->name('staff.store');
+            Route::get('staff-management/{staff}/edit', 'edit')->name('staff.edit');
+            Route::put('staff-management/{staff}', 'update')->name('staff.update');
+            Route::delete('staff-management/{staff}', 'destroy')->name('staff.destroy');
+
+            Route::get('staff-login-logs', 'StaffLogindex')->name('logs.staff');
+        });
+    });
 
     Route::controller(DashboardController::class)->group(function () {
         Route::get('dashboard', 'index')->name('dashboard.index');
-    });
-
-    Route::controller(StaffManagementController::class)->group(function () {
-        Route::get('staff-management', 'index')->name('staff.index');
-        Route::get('staff-management/create', 'create')->name('staff.create');
-        Route::post('staff-management', 'store')->name('staff.store');
-        Route::get('staff-management/{staff}/edit', 'edit')->name('staff.edit');
-        Route::put('staff-management/{staff}', 'update')->name('staff.update');
-        Route::delete('staff-management/{staff}', 'destroy')->name('staff.destroy');
-        
-        Route::get('staff-login-logs','StaffLogindex')->name('logs.staff');
     });
 
     Route::controller(InvoiceController::class)->group(function () {
@@ -123,7 +127,7 @@ Route::middleware('auth')->group(function () {
         Route::post('payment/store', 'store')->name('payment.store');
         Route::get('payment/{id}/edit', 'edit')->name('payment.edit');
         Route::put('payment/{id}', 'update')->name('payment.update');
-        Route::get('payment/{id}', 'destroy')->name('payment.destroy');
+        Route::delete('payment/{id}', 'destroy')->name('payment.destroy');
     });
 
     // Route::controller(PortController::class)->group(function () {

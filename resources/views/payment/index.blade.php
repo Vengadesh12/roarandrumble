@@ -73,10 +73,14 @@
                             <a href="{{ route('payment.edit', $payment->id) }}" class="text-blue-600 hover:underline">
                                 Edit
                             </a>
-                            <a href="{{ route('payment.destroy', $payment->id) }}"
-                               class="text-red-600 hover:underline" data-confirm="Delete this payment?" data-confirm-button="Yes, delete">
-                                Delete
-                            </a>
+                            <form method="POST" action="{{ route('payment.destroy', $payment->id) }}">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="text-red-600 hover:underline"
+                                    data-confirm="Delete this payment?" data-confirm-button="Yes, delete">
+                                    Delete
+                                </button>
+                            </form>
                         </div>
                     </td>
                 </tr>
