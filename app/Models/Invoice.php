@@ -74,4 +74,19 @@ class Invoice extends Model
 
         return $prefix . str_pad((string) $nextSequence, 4, '0', STR_PAD_LEFT);
     }
+
+    public function syncStatus(): void
+    {
+        $paid = $this->payments()->sum('amount');
+
+        if ($paid == 0) {
+            $status = 'pending';
+        } elseif ($paid < $this->grand_total) {
+            $status = 'partial';
+        } else {
+            $status = 'paid';
+        }
+
+        $this->update(['status' => $status]);
+    }
 }

@@ -787,11 +787,6 @@ class SessionController extends Controller
         return back()->with('success', 'Session start.');
     }
 
-    private function currentStaffId(): ?int
-    {
-        return auth('staff')->id() ?? auth()->id();
-    }
-    
     public function staffScanner()
     {
         return view('staff.qr-scanner');
