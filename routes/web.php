@@ -1,6 +1,12 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\Attendance\Admin\DashboardController as AttendanceAdminDashboardController;
+use App\Http\Controllers\Attendance\Admin\EmployeeController as AttendanceEmployeeController;
+use App\Http\Controllers\Attendance\Admin\LeaveApprovalController;
+use App\Http\Controllers\Attendance\Admin\ReportController as AttendanceReportController;
+use App\Http\Controllers\Attendance\AttendanceController;
+use App\Http\Controllers\Attendance\LeaveController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\CustomerController;
@@ -64,7 +70,7 @@ Route::prefix('staff')->name('staff.')->middleware(StaffAuthenticated::class)->g
     Route::post('/session/store', [SessionController::class, 'store'])->name('session.store');
     Route::post('/session/{id}/start', [SessionController::class, 'Start'])->name('session.start');
     Route::post('staff/session/end/{id}', [SessionController::class, 'end'])->name('session.end');
-    
+
     Route::get('/qr-scanner', [SessionController::class, 'staffScanner'])->name('customer.scanner');
     Route::post('/scan-customer-qr', [SessionController::class, 'scanQr'])->name('customer.scan.qr');
 });
@@ -86,8 +92,8 @@ Route::middleware('auth')->group(function () {
         Route::get('staff-management/{staff}/edit', 'edit')->name('staff.edit');
         Route::put('staff-management/{staff}', 'update')->name('staff.update');
         Route::delete('staff-management/{staff}', 'destroy')->name('staff.destroy');
-        
-        Route::get('staff-login-logs','StaffLogindex')->name('logs.staff');
+
+        Route::get('staff-login-logs', 'StaffLogindex')->name('logs.staff');
     });
 
     Route::controller(InvoiceController::class)->group(function () {
@@ -322,6 +328,44 @@ Route::middleware('auth')->group(function () {
         Route::post('/pantry/order/{id}/status', 'updateOrderStatus')->name('order.status.update');
 
         Route::get('/sales/products', 'salesReport')->name('sales.index');
+    });
+});
+
+/*
+|--------------------------------------------------------------------------
+| Office Attendance Management System
+|--------------------------------------------------------------------------
+| Self-contained module (Bootstrap 5 UI) reusing the default `web`/`auth`
+| guard. Employee and admin areas are separated by the `role` middleware.
+*/
+Route::middleware('auth')->prefix('attendance')->name('attendance.')->group(function () {
+    // Role-aware entry point.
+    Route::get('/', function () {
+        return Auth::user()->isAdmin()
+            ? redirect()->route('attendance.admin.dashboard')
+            : redirect()->route('attendance.dashboard');
+    })->name('home');
+
+    // Employee area.
+    Route::middleware('role:employee,admin')->group(function () {
+        Route::get('/dashboard', [AttendanceController::class, 'index'])->name('dashboard');
+        Route::post('/check-in', [AttendanceController::class, 'checkIn'])->name('check-in');
+        Route::post('/check-out', [AttendanceController::class, 'checkOut'])->name('check-out');
+
+        Route::get('/leaves', [LeaveController::class, 'index'])->name('leaves.index');
+        Route::get('/leaves/apply', [LeaveController::class, 'create'])->name('leaves.create');
+        Route::post('/leaves', [LeaveController::class, 'store'])->name('leaves.store');
+    });
+
+    // Admin area.
+    Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
+        Route::get('/dashboard', [AttendanceAdminDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/employees', [AttendanceEmployeeController::class, 'index'])->name('employees');
+        Route::get('/reports', [AttendanceReportController::class, 'index'])->name('reports');
+
+        Route::get('/leaves', [LeaveApprovalController::class, 'index'])->name('leaves.index');
+        Route::post('/leaves/{leaveRequest}/approve', [LeaveApprovalController::class, 'approve'])->name('leaves.approve');
+        Route::post('/leaves/{leaveRequest}/reject', [LeaveApprovalController::class, 'reject'])->name('leaves.reject');
     });
 });
 
