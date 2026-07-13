@@ -9,6 +9,7 @@ use App\Services\WhatsappService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 
 class PantryController extends Controller
 {
@@ -198,7 +199,8 @@ class PantryController extends Controller
             return redirect()->route('order.index')->with('success', 'Order Created Successfully');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withInput()->with('error', $e->getMessage());
+            Log::error('Failed to create pantry order', ['exception' => $e]);
+            return back()->withInput()->with('error', 'Unable to create order. Please try again.');
         }
     }
 
@@ -308,7 +310,8 @@ class PantryController extends Controller
             return redirect()->route('order.index')->with('success', 'Order deleted successfully.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return redirect()->back()->with('error', $e->getMessage());
+            Log::error('Failed to delete pantry order', ['order_id' => $id, 'exception' => $e]);
+            return redirect()->back()->with('error', 'Unable to delete order. Please try again.');
         }
     }
 }

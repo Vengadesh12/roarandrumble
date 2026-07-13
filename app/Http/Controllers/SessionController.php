@@ -348,11 +348,14 @@ class SessionController extends Controller
         }
 
         if (! $customer) {
-            dd([
+            Log::error('Customer not found while starting session', [
                 'session_id'  => $session->id,
                 'customer_id' => $session->customer_id,
-                'session'     => $session->toArray(),
             ]);
+            throw new \RuntimeException(
+                'Customer not found for session ID: ' . $session->id .
+                    ' customer_id: ' . $session->customer_id
+            );
         }
 
         $package = $session->package;

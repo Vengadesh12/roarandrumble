@@ -8,6 +8,7 @@ use App\Services\AccountingService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class InvoiceController extends Controller
 {
@@ -216,6 +217,8 @@ class InvoiceController extends Controller
 
             DB::rollBack();
 
+            Log::error('Failed to create invoice', ['exception' => $e]);
+
             return back()
                 ->withInput()
                 ->withErrors([
@@ -295,6 +298,8 @@ class InvoiceController extends Controller
             return redirect()->route('invoice.index')->with('success', 'Invoice Updated');
         } catch (\Exception $e) {
             DB::rollBack();
+
+            Log::error('Failed to update invoice', ['invoice_id' => $id, 'exception' => $e]);
 
             return back()
                 ->withInput()
