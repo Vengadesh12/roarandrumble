@@ -7,6 +7,42 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Office Attendance Management System
+
+A self-contained attendance module lives under the `/attendance` URL prefix and
+reuses the app's existing `users`/`auth` login with role-based access
+(`admin` / `employee`). It ships its own Bootstrap 5 UI so it does not affect the
+existing screens.
+
+### Features
+- **Auth**: role-based access via the `role` middleware (`admin`, `employee`).
+- **Employee**: AJAX check-in / check-out with auto working-hours, apply leave, view leave status.
+- **Admin**: dashboard statistics, employee list, approve/reject leave, date-range attendance reports.
+
+### Key files
+- Migrations: `database/migrations/2026_07_13_000001..3_*` (idempotent — safe on an existing DB).
+- Models: `app/Models/Attendance.php`, `app/Models/LeaveRequest.php`, plus role helpers on `app/Models/User.php`.
+- Service: `app/Services/AttendanceService.php` (check-in/out + hours logic).
+- Controllers: `app/Http/Controllers/Attendance/**`.
+- Views: `resources/views/attendance/**`.
+- Routes: the `attendance.*` group in `routes/web.php`.
+- Seeder: `database/seeders/AttendanceSeeder.php`.
+- MySQL import: `database/sql/attendance_system.sql`.
+- Tests: `tests/Unit/AttendanceHoursTest.php`, `tests/Feature/Attendance*Test.php`.
+
+### Run in XAMPP (MySQL)
+1. Copy the project into `htdocs/` and run `composer install`.
+2. `cp .env.example .env && php artisan key:generate`, then set `DB_CONNECTION=mysql` and your DB credentials in `.env`.
+3. Create a database (e.g. `attendance_db`) in phpMyAdmin.
+4. Either run `php artisan migrate --seed`, **or** import `database/sql/attendance_system.sql`.
+5. Serve with `php artisan serve` (or point Apache at `public/`) and log in at `/login`, then open `/attendance`.
+
+### Default logins (password: `password`)
+| Role     | Email                      |
+|----------|----------------------------|
+| Admin    | `admin@attendance.test`    |
+| Employee | `employee@attendance.test` |
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
