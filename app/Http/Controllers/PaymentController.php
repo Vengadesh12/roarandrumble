@@ -72,7 +72,7 @@ class PaymentController extends Controller
 
             $accounting->recordPayment($invoice, $request->amount, $request->mode, $payment->id);
 
-            $this->updateInvoiceStatus($invoice);
+            $invoice->syncStatus();
 
             DB::commit();
             // return back()->with('success', 'Payment added');
@@ -81,21 +81,6 @@ class PaymentController extends Controller
             DB::rollback();
             return $e->getMessage();
         }
-    }
-
-    protected function updateInvoiceStatus($invoice)
-    {
-        $paid = $invoice->payments()->sum('amount');
-
-        if ($paid == 0) {
-            $status = 'pending';
-        } elseif ($paid < $invoice->grand_total) {
-            $status = 'partial';
-        } else {
-            $status = 'paid';
-        }
-
-        $invoice->update(['status' => $status]);
     }
 
     public function edit($id)
@@ -122,17 +107,7 @@ class PaymentController extends Controller
 
             $payment->update($request->all());
 
-            $newPaid = $invoice->payments()->sum('amount');
-
-            if ($newPaid == 0) {
-                $status = 'pending';
-            } elseif ($newPaid < $invoice->grand_total) {
-                $status = 'partial';
-            } else {
-                $status = 'paid';
-            }
-
-            $invoice->update(['status' => $status]);
+            $invoice->syncStatus();
 
             DB::commit();
             return redirect()->route('payment.index')->with('success', 'Payment updated');
@@ -151,17 +126,7 @@ class PaymentController extends Controller
             $invoice = Invoice::findOrFail($payment->invoice_id);
             $payment->delete();
 
-            $paid = $invoice->payments()->sum('amount');
-
-            if ($paid == 0) {
-                $status = 'pending';
-            } elseif ($paid < $invoice->grand_total) {
-                $status = 'partial';
-            } else {
-                $status = 'paid';
-            }
-
-            $invoice->update(['status' => $status]);
+            $invoice->syncStatus();
 
             DB::commit();
             return back()->with('success', 'Payment deleted');

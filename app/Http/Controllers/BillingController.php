@@ -60,7 +60,7 @@ class BillingController extends Controller
 
         DB::transaction(function () use ($session, $packageCost, $extraMinutes, $extraAmount, $discountPercent, $discountAmount, $totalAmount, $data, $accounting) {
             $bill = PlayBill::create([
-                'bill_no'          => $this->nextBillNumber(),
+                'bill_no'          => PlayBill::generateNextBillNumber(),
                 'session_id'       => $session->id,
                 'customer_id'      => $session->customer_id,
                 'package_cost'     => $packageCost,
@@ -146,17 +146,4 @@ class BillingController extends Controller
         return round($extraMinutes * $ratePerMinute, 2);
     }
 
-    private function nextBillNumber(): string
-    {
-        $prefix = 'RR-BILL-' . now()->format('Y') . '-';
-        $latest = PlayBill::where('bill_no', 'like', $prefix . '%')->latest('id')->first();
-        $next = $latest ? ((int) substr($latest->bill_no, -4)) + 1 : 1;
-
-        return $prefix . str_pad((string) $next, 4, '0', STR_PAD_LEFT);
-    }
-
-    private function currentStaffId(): ?int
-    {
-        return auth('staff')->id();
-    }
 }

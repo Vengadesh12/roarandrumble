@@ -799,7 +799,7 @@ class CustomerController extends Controller
         $notes = json_encode($mapping);
 
         $bill = PlayBill::create([
-            'bill_no'               => $this->nextBillNumber(),
+            'bill_no'               => PlayBill::generateNextBillNumber(),
             'session_id'            => $session->id,
             'customer_id'           => $customer->id,
             'package_cost'          => $packageCost,
@@ -1037,20 +1037,6 @@ class CustomerController extends Controller
         $accounting->recordPayment($invoice, $totalAmount, $billing['payment_mode'], $payment->id);
 
         return $invoice;
-    }
-
-    private function nextBillNumber(): string
-    {
-        $prefix = 'RR-BILL-' . now()->format('Y') . '-';
-        $latest = PlayBill::where('bill_no', 'like', $prefix . '%')->latest('id')->first();
-        $next   = $latest ? ((int) substr($latest->bill_no, -4)) + 1 : 1;
-
-        return $prefix . str_pad((string) $next, 4, '0', STR_PAD_LEFT);
-    }
-
-    private function currentStaffId(): ?int
-    {
-        return auth('staff')->id() ?? auth()->id();
     }
 
     private function recordVisit(Customer $customer, ?string $notes = null): void

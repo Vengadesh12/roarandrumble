@@ -102,4 +102,13 @@ class PlayBill extends Model
         $data = $this->parseNotes();
         return $data['packages'] ?? [];
     }
+
+    public static function generateNextBillNumber(): string
+    {
+        $prefix = 'RR-BILL-' . now()->format('Y') . '-';
+        $latest = static::where('bill_no', 'like', $prefix . '%')->latest('id')->first();
+        $next   = $latest ? ((int) substr($latest->bill_no, -4)) + 1 : 1;
+
+        return $prefix . str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+    }
 }
