@@ -6,6 +6,7 @@ use App\Models\Payment;
 use App\Services\AccountingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class PaymentController extends Controller
 {
@@ -79,7 +80,11 @@ class PaymentController extends Controller
             return redirect()->route('payment.index')->with('success', 'Payment added');
         } catch (\Exception $e) {
             DB::rollback();
-            return $e->getMessage();
+            Log::error('Failed to store payment', [
+                'invoice_id' => $request->invoice_id,
+                'exception'  => $e,
+            ]);
+            return back()->withInput()->with('error', 'Unable to record payment. Please try again.');
         }
     }
 
@@ -138,7 +143,11 @@ class PaymentController extends Controller
             return redirect()->route('payment.index')->with('success', 'Payment updated');
         } catch (\Exception $e) {
             DB::rollback();
-            return $e->getMessage();
+            Log::error('Failed to update payment', [
+                'payment_id' => $id,
+                'exception'  => $e,
+            ]);
+            return back()->withInput()->with('error', 'Unable to update payment. Please try again.');
         }
     }
 
@@ -168,7 +177,11 @@ class PaymentController extends Controller
 
         } catch (\Exception $e) {
             DB::rollback();
-            return $e->getMessage();
+            Log::error('Failed to delete payment', [
+                'payment_id' => $id,
+                'exception'  => $e,
+            ]);
+            return back()->with('error', 'Unable to delete payment. Please try again.');
         }
     }
 }

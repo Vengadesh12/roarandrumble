@@ -15,6 +15,7 @@ use App\Services\WhatsappService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 class CustomerController extends Controller
@@ -92,6 +93,10 @@ class CustomerController extends Controller
                     try {
                         $dob = $dob ? Carbon::parse($dob)->toDateString() : null;
                     } catch (\Throwable $e) {
+                        Log::warning('Unable to parse child date_of_birth', [
+                            'value'     => $childData['date_of_birth'] ?? null,
+                            'exception' => $e->getMessage(),
+                        ]);
                         $dob = null;
                     }
 
@@ -244,6 +249,7 @@ class CustomerController extends Controller
             return redirect()->route(auth('staff')->check() ? 'staff.customer.create' : 'customer.index')->with('success', $message);
         } catch (\Exception $e) {
             DB::rollback();
+            Log::error('Failed to store customer', ['exception' => $e]);
             return redirect()->back()->withInput()->with('error', $e->getMessage());
         }
     }
