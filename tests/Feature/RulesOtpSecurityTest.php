@@ -135,4 +135,26 @@ class RulesOtpSecurityTest extends TestCase
             'otp' => '123456',
         ])->assertUnprocessable();
     }
+
+    public function test_failed_delivery_invalidates_the_generated_otp(): void
+    {
+        Http::fake([
+            'https://example.test/messages' => Http::failedConnection(),
+        ]);
+
+        $customer = Customer::create([
+            'name' => 'Test Customer',
+            'contact' => '9876543210',
+        ]);
+
+        $this->postJson('/api/rules/send-otp', [
+            'customer_id' => $customer->id,
+        ])->assertStatus(502)->assertJson(['success' => false]);
+
+        $this->assertDatabaseHas('customer_rule_acceptances', [
+            'customer_id' => $customer->id,
+            'otp_hash' => null,
+            'otp_sent_at' => null,
+        ]);
+    }
 }

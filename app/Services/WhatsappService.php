@@ -345,12 +345,20 @@ class WhatsappService
             ],
         ];
 
-        $response = Http::withToken($token)
-            ->acceptJson()
-            ->post(
-                (string) config('services.whatsapp.endpoint'),
-                $payload
-            );
+        try {
+            $response = Http::withToken($token)
+                ->acceptJson()
+                ->post(
+                    (string) config('services.whatsapp.endpoint'),
+                    $payload
+                );
+        } catch (\Throwable $exception) {
+            Log::error('OTP request failed', [
+                'exception_type' => $exception::class,
+            ]);
+
+            return false;
+        }
 
         Log::info('OTP Response', [
             'status' => $response->status(),

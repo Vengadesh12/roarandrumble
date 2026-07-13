@@ -62,17 +62,25 @@ class PaymentController extends Controller
 
     public function store(Request $request, AccountingService $accounting)
     {
+        $validated = $request->validate([
+            'invoice_id' => ['required', 'integer', 'exists:invoices,id'],
+            'amount' => ['required', 'numeric', 'min:1'],
+            'payment_date' => ['required', 'date'],
+            'mode' => ['required', Rule::in(['Cash', 'Bank', 'UPI'])],
+        ]);
+
         DB::beginTransaction();
 
         try {
-            $validated = $request->validate([
-                'invoice_id' => ['required', 'integer', 'exists:invoices,id'],
-                'amount' => ['required', 'numeric', 'min:1'],
-                'payment_date' => ['required', 'date'],
-                'mode' => ['required', Rule::in(['Cash', 'Bank', 'UPI'])],
-            ]);
+            $invoice = Invoice::with('customer')->lockForUpdate()->findOrFail($validated['invoice_id']);
+            $balance = $invoice->grand_total - $invoice->payments()->sum('amount');
 
-            $invoice = Invoice::with('customer')->findOrFail($validated['invoice_id']);
+            if ($validated['amount'] > $balance) {
+                DB::rollback();
+
+                return back()->withInput()->with('error', 'Payment amount exceeds invoice balance');
+            }
+
             $payment = Payment::create($validated);
 
             $accounting->recordPayment($invoice, $validated['amount'], $validated['mode'], $payment->id);
@@ -85,7 +93,7 @@ class PaymentController extends Controller
             return redirect()->route('payment.index')->with('success', 'Payment added');
         } catch (\Exception $e) {
             DB::rollback();
-            Log::error('Payment creation failed', ['exception' => $e]);
+            Log::error('Payment creation failed', ['exception_type' => $e::class]);
 
             return back()->withInput()->with('error', 'Unable to add payment.');
         }
@@ -116,17 +124,17 @@ class PaymentController extends Controller
 
     public function update(Request $request, $id)
     {
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'min:1'],
+            'payment_date' => ['required', 'date'],
+            'mode' => ['required', Rule::in(['Cash', 'Bank', 'UPI'])],
+        ]);
+
         DB::beginTransaction();
 
         try {
-            $validated = $request->validate([
-                'amount' => ['required', 'numeric', 'min:1'],
-                'payment_date' => ['required', 'date'],
-                'mode' => ['required', Rule::in(['Cash', 'Bank', 'UPI'])],
-            ]);
-
-            $payment = Payment::findOrFail($id);
-            $invoice = $payment->invoice;
+            $payment = Payment::lockForUpdate()->findOrFail($id);
+            $invoice = Invoice::lockForUpdate()->findOrFail($payment->invoice_id);
 
             $paid = $invoice->payments()->where('id', '!=', $payment->id)->sum('amount');
             $balance = $invoice->grand_total - $paid;
@@ -156,7 +164,7 @@ class PaymentController extends Controller
             return redirect()->route('payment.index')->with('success', 'Payment updated');
         } catch (\Exception $e) {
             DB::rollback();
-            Log::error('Payment update failed', ['exception' => $e]);
+            Log::error('Payment update failed', ['exception_type' => $e::class]);
 
             return back()->withInput()->with('error', 'Unable to update payment.');
         }
@@ -167,8 +175,8 @@ class PaymentController extends Controller
         DB::beginTransaction();
 
         try {
-            $payment = Payment::findOrFail($id);
-            $invoice = Invoice::findOrFail($payment->invoice_id);
+            $payment = Payment::lockForUpdate()->findOrFail($id);
+            $invoice = Invoice::lockForUpdate()->findOrFail($payment->invoice_id);
             $payment->delete();
 
             $paid = $invoice->payments()->sum('amount');
@@ -189,7 +197,7 @@ class PaymentController extends Controller
 
         } catch (\Exception $e) {
             DB::rollback();
-            Log::error('Payment deletion failed', ['exception' => $e]);
+            Log::error('Payment deletion failed', ['exception_type' => $e::class]);
 
             return back()->with('error', 'Unable to delete payment.');
         }
